@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Plataforma Municipal</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;700&display=swap" rel="stylesheet">
+    
+    <!-- BoxIcons para íconos -->
+    <link href='https://unpkg.com/boxicons@2.1.4/css/boxicons.min.css' rel='stylesheet'>
+    
+    <!-- Leaflet CSS para Mapas -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- Selección de Rol Inicial (Login Simulado) -->
+    <div id="login-screen" class="view active">
+        <div class="login-container">
+            <div class="logo-box">
+                <i class='bx bxs-city'></i>
+                <h1>AppMunicipal</h1>
+            </div>
+            <p>Seleccione su rol para ingresar</p>
+            <div class="role-buttons">
+                <button onclick="app.login('Ciudadano')" class="btn-primary">
+                    <i class='bx bx-user'></i> Entrar como Ciudadano
+                </button>
+                <button onclick="app.login('Administrador')" class="btn-secondary">
+                    <i class='bx bx-shield-quarter'></i> Entrar como Administrador
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vista Ciudadano (Mobile First) -->
+    <div id="citizen-view" class="view">
+        <header class="mobile-header">
+            <div class="header-content">
+                <h2>Hola, Ciudadano</h2>
+                <div style="display: flex; gap: 15px; align-items: center;">
+                    <div class="points-badge" id="citizen-points" title="Puntos Verdes - Vecino Aliado">
+                        <i class='bx bx-leaf'></i> <span>0 pts</span>
+                    </div>
+                    <button onclick="app.logout()" class="btn-icon"><i class='bx bx-log-out'></i></button>
+                </div>
+            </div>
+        </header>
+
+        <main class="mobile-content">
+            <!-- Pestaña Principal -->
+            <div id="tab-home" class="tab-content active">
+                <div class="sos-container">
+                    <div class="pulse-ring"></div>
+                    <button id="btn-sos" class="btn-sos" onclick="app.createSOS()">
+                        <i class='bx bxs-bell-ring'></i>
+                        <span>S.O.S</span>
+                    </button>
+                    <p class="sos-text">Presiona para emergencia inmediata</p>
+                </div>
+
+                <div class="action-cards">
+                    <div class="card action-card" onclick="app.openIncidentForm()">
+                        <div class="card-icon"><i class='bx bx-camera'></i></div>
+                        <h3>Reportar Incidencia</h3>
+                        <p>Baches, basura, seguridad, etc.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pestaña Mis Reportes -->
+            <div id="tab-reports" class="tab-content">
+                <h3 class="section-title">Mis Reportes</h3>
+                <div id="citizen-reports-list" class="reports-list">
+                    <!-- Dinámico -->
+                </div>
+            </div>
+
+            <!-- Pestaña Mis Impuestos (Fase 4) -->
+            <div id="tab-taxes" class="tab-content">
+                <h3 class="section-title">Mis Impuestos (Predial)</h3>
+                <div id="citizen-taxes-list" class="reports-list">
+                    <!-- Dinámico -->
+                </div>
+            </div>
+        </main>
+
+        <!-- Navegación Inferior -->
+        <nav class="bottom-nav">
+            <button class="nav-item active" onclick="app.switchTab('tab-home', this)">
+                <i class='bx bx-home-alt'></i>
+                <span>Inicio</span>
+            </button>
+            <button class="nav-item" onclick="app.switchTab('tab-reports', this)">
+                <i class='bx bx-list-ul'></i>
+                <span>Mis Reportes</span>
+            </button>
+            <button class="nav-item" onclick="app.switchTab('tab-taxes', this)">
+                <i class='bx bx-wallet'></i>
+                <span>Impuestos</span>
+            </button>
+        </nav>
+
+        <!-- Modal de Formulario de Incidencia -->
+        <div id="incident-modal" class="modal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h3>Nueva Incidencia</h3>
+                    <button class="btn-close" onclick="app.closeIncidentForm()"><i class='bx bx-x'></i></button>
+                </div>
+                <form id="incident-form" onsubmit="app.submitIncident(event)">
+                    <div class="form-group">
+                        <label>Categoría</label>
+                        <select id="inc-categoria" required>
+                            <option value="" disabled selected>Seleccione una categoría</option>
+                            <option value="Seguridad">Seguridad</option>
+                            <option value="Limpieza">Limpieza Pública</option>
+                            <option value="Infraestructura">Infraestructura (Baches, etc)</option>
+                            <option value="Fiscalizacion">Fiscalización</option>
+                            <option value="Riesgo Comunitario" class="alert-option">🚨 Tensión Vecinal / Riesgo Comunitario</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Descripción</label>
+                        <textarea id="inc-descripcion" rows="3" placeholder="Describe el problema..." required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Foto de evidencia (Opcional)</label>
+                        <div class="file-upload">
+                            <i class='bx bx-upload'></i>
+                            <span>Subir imagen</span>
+                            <input type="file" id="inc-foto" accept="image/*">
+                        </div>
+                    </div>
+                    <div class="location-status">
+                        <i class='bx bx-map'></i> <span id="inc-location-text">Obteniendo ubicación...</span>
+                    </div>
+                    <button type="submit" class="btn-primary w-100" id="btn-submit-inc">Enviar Reporte</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vista Administrador (Desktop Dashboard) -->
+    <div id="admin-view" class="view admin-layout">
+        <aside class="sidebar">
+            <div class="logo-box">
+                <i class='bx bxs-city'></i>
+                <h2>AppMunicipal</h2>
+            </div>
+            <nav class="side-nav">
+                <a href="#" class="active" onclick="app.switchAdminTab('admin-dashboard', this)"><i class='bx bx-grid-alt'></i> Dashboard</a>
+                <a href="#" onclick="app.switchAdminTab('admin-sos', this)">
+                    <i class='bx bxs-bell-ring'></i> S.O.S <span class="badge" id="sos-badge">0</span>
+                </a>
+                <a href="#" onclick="app.switchAdminTab('admin-incidents', this)"><i class='bx bx-list-check'></i> Incidencias</a>
+            </nav>
+            <div class="sidebar-footer">
+                <button onclick="app.logout()" class="btn-secondary w-100"><i class='bx bx-log-out'></i> Salir</button>
+            </div>
+        </aside>
+
+        <main class="admin-main">
+            <header class="admin-header">
+                <div style="display: flex; align-items: center; gap: 20px;">
+                    <h2>Panel de Control Serenazgo</h2>
+                    <button class="btn-secondary" onclick="app.exportToCSV()" style="padding: 8px 15px; font-size: 0.9rem;">
+                        <i class='bx bx-export'></i> Exportar Data (CSV)
+                    </button>
+                </div>
+                <div class="admin-profile">
+                    <span>Admin Central</span>
+                    <div class="avatar">A</div>
+                </div>
+            </header>
+
+            <div class="admin-content">
+                <!-- Dashboard Resumen -->
+                <div id="admin-dashboard" class="admin-tab active">
+                    <div class="kpi-grid">
+                        <div class="kpi-card alert-card">
+                            <div class="kpi-icon"><i class='bx bxs-bell-ring'></i></div>
+                            <div class="kpi-info">
+                                <h3>Emergencias Hoy</h3>
+                                <h2 id="kpi-sos">0</h2>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i class='bx bx-loader-circle'></i></div>
+                            <div class="kpi-info">
+                                <h3>Incidencias Pendientes</h3>
+                                <h2 id="kpi-pendientes">0</h2>
+                            </div>
+                        </div>
+                        <div class="kpi-card">
+                            <div class="kpi-icon"><i class='bx bx-check-circle'></i></div>
+                            <div class="kpi-info">
+                                <h3>Incidencias Resueltas</h3>
+                                <h2 id="kpi-resueltas">0</h2>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-grid">
+                        <div class="dashboard-panel map-panel">
+                            <h3>Mapa de Eventos en Vivo</h3>
+                            <div id="admin-map" style="height: 400px;"></div>
+                        </div>
+                        <div class="dashboard-panel">
+                            <h3>Últimas Alertas S.O.S</h3>
+                            <div id="admin-recent-sos" class="recent-list">
+                                <!-- Dinámico -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Bandeja S.O.S -->
+                <div id="admin-sos" class="admin-tab">
+                    <div class="panel-header">
+                        <h3>Bandeja de Entrada S.O.S.</h3>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Fecha y Hora</th>
+                                    <th>Ubicación</th>
+                                    <th>Estado</th>
+                                    <th>Acción</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-sos-body">
+                                <!-- Dinámico -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Gestor de Incidencias -->
+                <div id="admin-incidents" class="admin-tab">
+                    <div class="panel-header">
+                        <h3>Gestor de Incidencias</h3>
+                        <div class="filters">
+                            <select id="filter-status" onchange="app.renderAdminIncidents()">
+                                <option value="ALL">Todos los Estados</option>
+                                <option value="Reportado">Reportado</option>
+                                <option value="En Proceso">En Proceso</option>
+                                <option value="Resuelto">Resuelto</option>
+                            </select>
+                            <select id="filter-category" onchange="app.renderAdminIncidents()">
+                                <option value="ALL">Todas las Categorías</option>
+                                <option value="Seguridad">Seguridad</option>
+                                <option value="Limpieza">Limpieza</option>
+                                <option value="Infraestructura">Infraestructura</option>
+                                <option value="Fiscalizacion">Fiscalización</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="table-container">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>ID / Foto</th>
+                                    <th>Categoría</th>
+                                    <th>Descripción</th>
+                                    <th>Fecha</th>
+                                    <th>Estado</th>
+                                    <th>Acciones</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-incidents-body">
+                                <!-- Dinámico -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <!-- Tostadas de Notificación -->
+    <div id="toast-container"></div>
+
+    <!-- Modal Imagen -->
+    <div id="image-modal" class="modal">
+        <div class="modal-content img-modal-content">
+            <button class="btn-close" onclick="document.getElementById('image-modal').classList.remove('active')"><i class='bx bx-x'></i></button>
+            <img id="modal-img" src="" alt="Evidencia">
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script src="app.js"></script>
+</body>
+</html>
